@@ -246,12 +246,13 @@ export const CustomCursor: React.FC = () => {
       initAudio();
       playClickSound();
 
-      // Trigger ripple
+      // Trigger ripple without forcing synchronous layout reflow
       ripple.style.left = `${e.clientX}px`;
       ripple.style.top = `${e.clientY}px`;
       ripple.classList.remove('is-active');
-      void ripple.offsetWidth;
-      ripple.classList.add('is-active');
+      requestAnimationFrame(() => {
+        ripple.classList.add('is-active');
+      });
     };
 
     const handlePointerUp = () => {

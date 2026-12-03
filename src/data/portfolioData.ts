@@ -449,14 +449,14 @@ const RAW_PROJECTS: Project[] = [
     aspectRatio: "16:9",
     duration: "2 Videos",
     thumbnail: "/images/real-estate-films-thumb.jpg",
-    videoUrl: "videos/vidssave.com DESIGNER RESIDENCE _ CINEMATIC REAL ESTATE VIDEO IN 4K _ SONY FX6 1080p.mp4",
+    videoUrl: "videos/real-estate-designer-residence.mp4",
     ticketNote: "Real Estate Content From Property Tours to Human Stories",
     showcaseVideos: [
       {
         id: "cinematic-tours",
         title: "Cinematic Tour",
         badge: "01 · Cinematic Tour",
-        videoUrl: "videos/vidssave.com DESIGNER RESIDENCE _ CINEMATIC REAL ESTATE VIDEO IN 4K _ SONY FX6 1080p.mp4",
+        videoUrl: "videos/real-estate-designer-residence.mp4",
         poster: "images/cinematic-tours-thumb.png",
         aspectRatio: "16:9"
       },
@@ -479,7 +479,7 @@ const RAW_PROJECTS: Project[] = [
         id: "cinematic-tours",
         title: "Cinematic Tour",
         subtitle: "Designer Residence · Architectural Film",
-        videoUrl: "./videos/vidssave.com DESIGNER RESIDENCE _ CINEMATIC REAL ESTATE VIDEO IN 4K _ SONY FX6 1080p.mp4",
+        videoUrl: "./videos/real-estate-designer-residence.mp4",
         thumbnail: "/images/cinematic-tours-thumb.png",
         badge: "01 · Cinematic Tour",
         description: "A cinematic tour of a designer residence, highlighting its architecture, materials, and inviting interiors."

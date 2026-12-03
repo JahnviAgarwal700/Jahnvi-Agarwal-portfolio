@@ -30,12 +30,60 @@ const ShowcaseVideoCard: React.FC<ShowcaseVideoCardProps> = ({
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
+  const [hasError, setHasError] = useState(false);
   const [progress, setProgress] = useState(0);
   const [isVideoFrameReady, setIsVideoFrameReady] = useState(false);
 
   useEffect(() => {
     setIsVideoFrameReady(false);
+    setIsBuffering(false);
+    setHasError(false);
+    setProgress(0);
   }, [video.id, video.videoUrl]);
+
+  const attemptPlay = (preferUnmuted = true) => {
+    const el = videoRef.current;
+    if (!el || !video.videoUrl) return;
+    setHasError(false);
+    if (el.readyState < 3) {
+      setIsBuffering(true);
+    }
+    if (preferUnmuted) {
+      el.muted = false;
+      setIsMuted(false);
+    }
+    const playPromise = el.play();
+    if (playPromise !== undefined) {
+      playPromise
+        .then(() => {
+          setIsPlaying(true);
+          if (el.readyState >= 3) {
+            setIsBuffering(false);
+          }
+        })
+        .catch((err: Error) => {
+          if (err?.name === 'AbortError') return;
+          if (preferUnmuted && videoRef.current) {
+            videoRef.current.muted = true;
+            setIsMuted(true);
+            videoRef.current
+              .play()
+              .then(() => {
+                setIsPlaying(true);
+                if (videoRef.current && videoRef.current.readyState >= 3) {
+                  setIsBuffering(false);
+                }
+              })
+              .catch(() => {
+                setIsBuffering(false);
+              });
+          } else {
+            setIsBuffering(false);
+          }
+        });
+    }
+  };
 
   const handleTimeUpdate = () => {
     if (videoRef.current && videoRef.current.duration) {
@@ -53,13 +101,8 @@ const ShowcaseVideoCard: React.FC<ShowcaseVideoCardProps> = ({
     videoRef.current.currentTime = fraction * videoRef.current.duration;
     setProgress(fraction * 100);
     if (videoRef.current.paused) {
-      videoRef.current.muted = false;
-      setIsMuted(false);
-      videoRef.current
-        .play()
-        .then(() => setIsPlaying(true))
-        .catch(() => {});
       setActivePlayingId(video.id);
+      attemptPlay(true);
     }
   };
 
@@ -76,68 +119,38 @@ const ShowcaseVideoCard: React.FC<ShowcaseVideoCardProps> = ({
     if (!videoRef.current || !video.videoUrl) return;
 
     if (activePlayingId === video.id) {
-      // First attempt unmuted playback; if browser blocks unmuted autoplay, fall back to muted
-      videoRef.current.muted = false;
-      setIsMuted(false);
-      const playPromise = videoRef.current.play();
-      if (playPromise !== undefined) {
-        playPromise
-          .then(() => {
-            setIsPlaying(true);
-          })
-          .catch(() => {
-            if (videoRef.current) {
-              videoRef.current.muted = true;
-              setIsMuted(true);
-              videoRef.current
-                .play()
-                .then(() => setIsPlaying(true))
-                .catch(() => {});
-            }
-          });
+      if (videoRef.current.paused) {
+        attemptPlay(true);
       }
     } else {
       if (!videoRef.current.paused) {
         videoRef.current.pause();
-        setIsPlaying(false);
       }
+      setIsPlaying(false);
+      setIsBuffering(false);
     }
   }, [activePlayingId, video.id, video.videoUrl]);
 
   const togglePlay = () => {
     if (!videoRef.current || !video.videoUrl) return;
     if (videoRef.current.paused) {
+      setActivePlayingId(video.id);
+      attemptPlay(true);
+    } else if (videoRef.current.muted) {
       videoRef.current.muted = false;
       setIsMuted(false);
       setActivePlayingId(video.id);
     } else {
       videoRef.current.pause();
       setIsPlaying(false);
+      setIsBuffering(false);
       if (activePlayingId === video.id) {
         setActivePlayingId(null);
       }
     }
   };
 
-  const handleMouseEnter = () => {
-    if (!videoRef.current || !video.videoUrl) return;
-    if (!activePlayingId && videoRef.current.paused) {
-      videoRef.current
-        .play()
-        .then(() => setIsPlaying(true))
-        .catch(() => {});
-    }
-  };
-
-  const handleMouseLeave = () => {
-    if (!videoRef.current || !video.videoUrl) return;
-    if (activePlayingId !== video.id && !videoRef.current.paused) {
-      videoRef.current.pause();
-      setIsPlaying(false);
-    }
-  };
-
-  const handleCardClick = (e: React.MouseEvent) => {
+  const handleCardClick = (e: React.MouseEvent | React.KeyboardEvent) => {
     if (isMobile && onVideoClick) {
       e.stopPropagation();
       onVideoClick(index);
@@ -157,8 +170,12 @@ const ShowcaseVideoCard: React.FC<ShowcaseVideoCardProps> = ({
       <div
         className={colClass}
         onClick={handleCardClick}
-        onMouseEnter={video.videoUrl ? handleMouseEnter : undefined}
-        onMouseLeave={video.videoUrl ? handleMouseLeave : undefined}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleCardClick(e);
+          }
+        }}
         role="button"
         tabIndex={0}
         aria-label={`${video.title || video.badge} — ${isMobile ? 'Tap to enlarge' : 'Click to play/pause'}`}
@@ -171,21 +188,40 @@ const ShowcaseVideoCard: React.FC<ShowcaseVideoCardProps> = ({
               poster={video.poster}
               playsInline
               loop
-              preload={activePlayingId === video.id || index === 0 ? 'auto' : 'metadata'}
+              preload={activePlayingId === video.id ? 'auto' : 'metadata'}
               className="story-reel-video"
               onPlay={() => setIsPlaying(true)}
-              onPlaying={() => setIsVideoFrameReady(true)}
-              onPause={() => setIsPlaying(false)}
+              onPlaying={() => {
+                setIsVideoFrameReady(true);
+                setIsBuffering(false);
+              }}
+              onCanPlay={() => setIsBuffering(false)}
+              onWaiting={() => {
+                if (activePlayingId === video.id) {
+                  setIsBuffering(true);
+                }
+              }}
+              onPause={() => {
+                setIsPlaying(false);
+                setIsBuffering(false);
+              }}
+              onError={() => {
+                setIsBuffering(false);
+                setIsPlaying(false);
+                setHasError(true);
+              }}
               onVolumeChange={() => setIsMuted(videoRef.current?.muted ?? false)}
               onTimeUpdate={() => {
                 if (videoRef.current && videoRef.current.currentTime > 0) {
                   setIsVideoFrameReady(true);
+                  setIsBuffering(false);
                 }
                 handleTimeUpdate();
               }}
               onLoadedData={() => {
-                if (videoRef.current && videoRef.current.currentTime > 0) {
+                if (videoRef.current && videoRef.current.readyState >= 2 && !videoRef.current.paused) {
                   setIsVideoFrameReady(true);
+                  setIsBuffering(false);
                 }
               }}
               onLoadedMetadata={handleTimeUpdate}
@@ -228,8 +264,26 @@ const ShowcaseVideoCard: React.FC<ShowcaseVideoCardProps> = ({
               )}
             </button>
 
+            {/* Loading Spinner while buffering */}
+            {isBuffering && (
+              <div className="story-reel-play-overlay is-loading" aria-label="Loading video">
+                <div className="video-loading-spinner" />
+              </div>
+            )}
+
+            {/* Error Overlay if playback failed */}
+            {hasError && !isBuffering && (
+              <div className="story-reel-play-overlay" aria-label="Tap to retry video">
+                <div className="story-reel-play-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="#FFFFFF" stroke="none">
+                    <polygon points="5 3 19 12 5 21 5 3" />
+                  </svg>
+                </div>
+              </div>
+            )}
+
             {/* Center Play/Pause Overlay Icon (visible only when paused) */}
-            {!isPlaying && (
+            {!isPlaying && !isBuffering && !hasError && (
               <div className="story-reel-play-overlay" aria-hidden="true">
                 <div className="story-reel-play-icon">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="#FFFFFF" stroke="none">

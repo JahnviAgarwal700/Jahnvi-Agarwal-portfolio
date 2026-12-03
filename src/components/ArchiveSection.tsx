@@ -331,6 +331,7 @@ const StoryReelCard: React.FC<{
   const cardRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
   const [progress, setProgress] = useState(0);
   const [isReelFrameReady, setIsReelFrameReady] = useState(false);
   const manuallyPausedRef = useRef(false);
@@ -344,8 +345,9 @@ const StoryReelCard: React.FC<{
       if (customEvent.detail?.id !== reel.id) {
         if (videoRef.current && !videoRef.current.paused) {
           videoRef.current.pause();
-          setIsPlaying(false);
         }
+        setIsPlaying(false);
+        setIsBuffering(false);
       }
     };
     document.addEventListener('story-reel-play', handleOtherReelPlay);
@@ -359,42 +361,47 @@ const StoryReelCard: React.FC<{
 
   // Play function ensuring voice/sound is ON
   const startPlayingWithSound = useCallback(() => {
-    if (!videoRef.current || manuallyPausedRef.current) return;
+    const el = videoRef.current;
+    if (!el || manuallyPausedRef.current) return;
 
     // Notify other reels to pause so voice does not overlap
     document.dispatchEvent(new CustomEvent('story-reel-play', { detail: { id: reel.id } }));
 
-    // Unmute and ensure volume is 100%
-    videoRef.current.muted = false;
-    videoRef.current.volume = 1.0;
+    if (el.readyState < 3) {
+      setIsBuffering(true);
+    }
 
-    const playPromise = videoRef.current.play();
+    // Unmute and ensure volume is 100%
+    el.muted = false;
+    el.volume = 1.0;
+
+    const playPromise = el.play();
     if (playPromise !== undefined) {
       playPromise
         .then(() => {
           setIsPlaying(true);
+          if (el.readyState >= 3) {
+            setIsBuffering(false);
+          }
         })
         .catch((err: Error) => {
+          if (err?.name === 'AbortError') return;
           // Fallback if browser requires touch/click gesture first
-          if (err.name === 'NotAllowedError') {
-            if (videoRef.current) {
-              videoRef.current.muted = true;
-              videoRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
-
-              // Instant unmute on the very next user gesture anywhere on screen
-              const activateAudio = () => {
-                if (videoRef.current) {
-                  videoRef.current.muted = false;
-                  videoRef.current.volume = 1.0;
+          if (err?.name === 'NotAllowedError' && videoRef.current) {
+            videoRef.current.muted = true;
+            videoRef.current
+              .play()
+              .then(() => {
+                setIsPlaying(true);
+                if (videoRef.current && videoRef.current.readyState >= 3) {
+                  setIsBuffering(false);
                 }
-                window.removeEventListener('click', activateAudio);
-                window.removeEventListener('touchstart', activateAudio);
-                window.removeEventListener('keydown', activateAudio);
-              };
-              window.addEventListener('click', activateAudio, { once: true });
-              window.addEventListener('touchstart', activateAudio, { once: true });
-              window.addEventListener('keydown', activateAudio, { once: true });
-            }
+              })
+              .catch(() => {
+                setIsBuffering(false);
+              });
+          } else {
+            setIsBuffering(false);
           }
         });
     }
@@ -426,6 +433,7 @@ const StoryReelCard: React.FC<{
         if (!videoRef.current.paused) {
           videoRef.current.pause();
           setIsPlaying(false);
+          setIsBuffering(false);
         }
       }
     };
@@ -443,6 +451,7 @@ const StoryReelCard: React.FC<{
               if (videoRef.current && !videoRef.current.paused) {
                 videoRef.current.pause();
                 setIsPlaying(false);
+                setIsBuffering(false);
               }
             }
           });
@@ -495,6 +504,7 @@ const StoryReelCard: React.FC<{
     videoRef.current.currentTime = fraction * videoRef.current.duration;
     setProgress(fraction * 100);
     if (videoRef.current.paused) {
+      manuallyPausedRef.current = false;
       startPlayingWithSound();
     }
   };
@@ -504,31 +514,19 @@ const StoryReelCard: React.FC<{
     if (videoRef.current.paused) {
       manuallyPausedRef.current = false;
       startPlayingWithSound();
+    } else if (videoRef.current.muted) {
+      document.dispatchEvent(new CustomEvent('story-reel-play', { detail: { id: reel.id } }));
+      videoRef.current.muted = false;
+      videoRef.current.volume = 1.0;
     } else {
       manuallyPausedRef.current = true;
       videoRef.current.pause();
       setIsPlaying(false);
+      setIsBuffering(false);
     }
   };
 
-  const handleMouseEnter = () => {
-    if (!videoRef.current) return;
-    if (videoRef.current.paused) {
-      startPlayingWithSound();
-    }
-  };
-
-  const handleMouseLeave = () => {
-    if (!videoRef.current) return;
-    // Don't pause the first reel on mouse leave if it's auto-playing on scroll
-    if (isFirstReel) return;
-    if (!videoRef.current.paused) {
-      videoRef.current.pause();
-      setIsPlaying(false);
-    }
-  };
-
-  const handleCardClick = (e: React.MouseEvent) => {
+  const handleCardClick = (e: React.MouseEvent | React.KeyboardEvent) => {
     if (isMobile && onMobileClick) {
       e.stopPropagation();
       onMobileClick(index);
@@ -542,8 +540,16 @@ const StoryReelCard: React.FC<{
       ref={cardRef}
       className={`story-reel-col ${reel.videoUrl ? 'has-video' : 'is-placeholder'}`}
       onClick={reel.videoUrl ? handleCardClick : undefined}
-      onMouseEnter={reel.videoUrl ? handleMouseEnter : undefined}
-      onMouseLeave={reel.videoUrl ? handleMouseLeave : undefined}
+      onKeyDown={
+        reel.videoUrl
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleCardClick(e);
+              }
+            }
+          : undefined
+      }
       role={reel.videoUrl ? 'button' : undefined}
       tabIndex={reel.videoUrl ? 0 : undefined}
       aria-label={`${reel.title}${reel.badge ? ` - ${reel.badge}` : ''} — ${isMobile ? 'Tap to enlarge' : 'Click to play/pause'}`}
@@ -559,17 +565,31 @@ const StoryReelCard: React.FC<{
             preload={isFirstReel ? 'auto' : 'metadata'}
             className="story-reel-video"
             onPlay={() => setIsPlaying(true)}
-            onPlaying={() => setIsReelFrameReady(true)}
-            onPause={() => setIsPlaying(false)}
+            onPlaying={() => {
+              setIsReelFrameReady(true);
+              setIsBuffering(false);
+            }}
+            onCanPlay={() => setIsBuffering(false)}
+            onWaiting={() => setIsBuffering(true)}
+            onPause={() => {
+              setIsPlaying(false);
+              setIsBuffering(false);
+            }}
+            onError={() => {
+              setIsPlaying(false);
+              setIsBuffering(false);
+            }}
             onTimeUpdate={() => {
               if (videoRef.current && videoRef.current.currentTime > 0) {
                 setIsReelFrameReady(true);
+                setIsBuffering(false);
               }
               handleTimeUpdate();
             }}
             onLoadedData={() => {
-              if (videoRef.current && videoRef.current.currentTime > 0) {
+              if (videoRef.current && videoRef.current.readyState >= 2 && !videoRef.current.paused) {
                 setIsReelFrameReady(true);
+                setIsBuffering(false);
               }
             }}
             onLoadedMetadata={handleTimeUpdate}
@@ -589,7 +609,13 @@ const StoryReelCard: React.FC<{
             />
           )}
 
-          {!isPlaying && (
+          {isBuffering && (
+            <div className="story-reel-play-overlay is-loading" aria-label="Loading video">
+              <div className="video-loading-spinner" />
+            </div>
+          )}
+
+          {!isPlaying && !isBuffering && (
             <div className="story-reel-play-overlay" aria-hidden="true">
               <div className="story-reel-play-icon">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="#FFFFFF" stroke="none">

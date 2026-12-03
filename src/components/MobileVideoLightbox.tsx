@@ -27,6 +27,7 @@ export const MobileVideoLightbox: React.FC<MobileVideoLightboxProps> = ({
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(true);
   const [progress, setProgress] = useState(0);
   const [isVideoReady, setIsVideoReady] = useState(false);
 
@@ -34,6 +35,7 @@ export const MobileVideoLightbox: React.FC<MobileVideoLightboxProps> = ({
 
   useEffect(() => {
     setIsVideoReady(false);
+    setIsBuffering(true);
   }, [currentVideo?.id]);
 
   // Prevent background scroll
@@ -72,7 +74,12 @@ export const MobileVideoLightbox: React.FC<MobileVideoLightboxProps> = ({
     const playPromise = videoRef.current.play();
     if (playPromise !== undefined) {
       playPromise
-        .then(() => setIsPlaying(true))
+        .then(() => {
+          setIsPlaying(true);
+          if (videoRef.current && videoRef.current.readyState >= 3) {
+            setIsBuffering(false);
+          }
+        })
         .catch(() => {
           // Fallback if browser blocks unmuted playback
           if (videoRef.current) {
@@ -80,8 +87,16 @@ export const MobileVideoLightbox: React.FC<MobileVideoLightboxProps> = ({
             setIsMuted(true);
             videoRef.current
               .play()
-              .then(() => setIsPlaying(true))
-              .catch(() => {});
+              .then(() => {
+                setIsPlaying(true);
+                if (videoRef.current && videoRef.current.readyState >= 3) {
+                  setIsBuffering(false);
+                }
+              })
+              .catch(() => {
+                setIsPlaying(false);
+                setIsBuffering(false);
+              });
           }
         });
     }
@@ -90,10 +105,17 @@ export const MobileVideoLightbox: React.FC<MobileVideoLightboxProps> = ({
   const togglePlay = () => {
     if (!videoRef.current) return;
     if (videoRef.current.paused) {
-      videoRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+      if (videoRef.current.readyState < 3) setIsBuffering(true);
+      videoRef.current.muted = false;
+      setIsMuted(false);
+      videoRef.current.play().then(() => setIsPlaying(true)).catch(() => setIsBuffering(false));
+    } else if (videoRef.current.muted) {
+      videoRef.current.muted = false;
+      setIsMuted(false);
     } else {
       videoRef.current.pause();
       setIsPlaying(false);
+      setIsBuffering(false);
     }
   };
 
@@ -226,11 +248,24 @@ export const MobileVideoLightbox: React.FC<MobileVideoLightboxProps> = ({
             preload="auto"
             className="mobile-lightbox-video"
             onPlay={() => setIsPlaying(true)}
-            onPlaying={() => setIsVideoReady(true)}
-            onPause={() => setIsPlaying(false)}
+            onPlaying={() => {
+              setIsVideoReady(true);
+              setIsBuffering(false);
+            }}
+            onCanPlay={() => setIsBuffering(false)}
+            onWaiting={() => setIsBuffering(true)}
+            onPause={() => {
+              setIsPlaying(false);
+              setIsBuffering(false);
+            }}
+            onError={() => {
+              setIsPlaying(false);
+              setIsBuffering(false);
+            }}
             onTimeUpdate={() => {
               if (videoRef.current && videoRef.current.currentTime > 0) {
                 setIsVideoReady(true);
+                setIsBuffering(false);
               }
               handleTimeUpdate();
             }}
@@ -249,8 +284,14 @@ export const MobileVideoLightbox: React.FC<MobileVideoLightboxProps> = ({
             />
           )}
 
+          {isBuffering && (
+            <div className="mobile-lightbox-play-overlay is-loading" aria-label="Loading video">
+              <div className="video-loading-spinner" />
+            </div>
+          )}
+
           {/* Center Play Button Overlay when Paused */}
-          {!isPlaying && (
+          {!isPlaying && !isBuffering && (
             <div className="mobile-lightbox-play-overlay" aria-hidden="true">
               <div className="mobile-lightbox-play-icon">
                 <svg width="32" height="32" viewBox="0 0 24 24" fill="#FFFFFF" stroke="none">

@@ -543,13 +543,11 @@ h1, h2, h3, h4, h5, h6 {
   width: 100%;
   max-width: 420px;
   aspect-ratio: 3 / 4;
-  filter: drop-shadow(0 20px 48px rgba(0, 0, 0, 0.28));
-  transition: transform var(--transition-smooth), filter var(--transition-smooth);
+  transition: transform var(--transition-smooth);
 }
 
 .hero-portrait-wrap:hover {
   transform: translateY(-5px);
-  filter: drop-shadow(0 26px 56px rgba(0, 0, 0, 0.35));
 }
 
 .hero-portrait-frame {
@@ -559,13 +557,18 @@ h1, h2, h3, h4, h5, h6 {
   border: 1px solid rgba(17, 17, 17, 0.08);
   padding: 11px;
   border-radius: 28px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.24);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   box-sizing: border-box;
   animation: premierePortraitReveal 1.35s cubic-bezier(0.16, 1, 0.3, 1) 0.35s both;
-  will-change: clip-path, -webkit-clip-path, opacity;
+  transition: box-shadow var(--transition-smooth);
+}
+
+.hero-portrait-wrap:hover .hero-portrait-frame {
+  box-shadow: 0 26px 56px rgba(0, 0, 0, 0.3);
 }
 
 .hero-portrait-img {
@@ -1104,27 +1107,25 @@ h1, h2, h3, h4, h5, h6 {
 @keyframes folderPopForward {
   0% {
     opacity: 0;
-    transform: scale(0.88) translateY(70px) rotateX(4deg);
-    filter: drop-shadow(0 40px 80px rgba(17, 17, 17, 0.4));
+    transform: scale(0.92) translateY(50px);
   }
-  60% {
-    transform: scale(1.008) translateY(-4px) rotateX(-0.5deg);
+  65% {
+    transform: scale(1.005) translateY(-2px);
   }
   100% {
     opacity: 1;
-    transform: scale(1) translateY(0) rotateX(0deg);
-    filter: drop-shadow(0 20px 40px rgba(17, 17, 17, 0.15));
+    transform: scale(1) translateY(0);
   }
 }
 
 @keyframes folderFoldBack {
   0% {
     opacity: 1;
-    transform: scale(1) translateY(0) rotateX(0deg);
+    transform: scale(1) translateY(0);
   }
   100% {
     opacity: 0;
-    transform: scale(0.88) translateY(60px) rotateX(4deg);
+    transform: scale(0.92) translateY(45px);
   }
 }
 
@@ -1658,12 +1659,32 @@ h1, h2, h3, h4, h5, h6 {
 .story-reel-play-overlay {
   position: absolute;
   inset: 0;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: center;
   background-color: rgba(0, 0, 0, 0.25);
   pointer-events: none;
   transition: opacity 0.2s ease;
+}
+
+.story-reel-play-overlay.is-loading {
+  background-color: rgba(0, 0, 0, 0.4);
+}
+
+.video-loading-spinner {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.28);
+  border-top-color: #FFC800;
+  animation: videoSpin 0.75s linear infinite;
+}
+
+@keyframes videoSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .story-reel-play-icon {
@@ -4887,9 +4908,7 @@ h1, h2, h3, h4, h5, h6 {
   position: fixed;
   inset: 0;
   z-index: 99999;
-  background-color: rgba(5, 5, 5, 0.88);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background-color: rgba(5, 5, 5, 0.92);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5514,9 +5533,7 @@ h1, h2, h3, h4, h5, h6 {
   position: fixed;
   inset: 0;
   z-index: 999999;
-  background-color: rgba(0, 0, 0, 0.95);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background-color: rgba(0, 0, 0, 0.96);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5662,6 +5679,7 @@ h1, h2, h3, h4, h5, h6 {
 .mobile-lightbox-play-overlay {
   position: absolute;
   inset: 0;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: center;
