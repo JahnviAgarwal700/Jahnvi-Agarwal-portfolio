@@ -172,54 +172,6 @@ export const getWhatsAppUrl = (customMessage?: string): string => {
 };
 
 const RAW_PROJECTS: Project[] = [
-  // ─── 01. Talking Head ─────────────────────────────────────────────────────
-  {
-    id: "talking-head-videos",
-    title: "Talking Head",
-    heading: "Talking Head Videos",
-    category: "Talking Head Videos",
-    aspectRatio: "16:9",
-    duration: "Full + Short",
-    thumbnail: "/images/work-talking-head.png",
-    videoUrl: "videos/varun-mayya-intro.mp4",
-    ticketNote: "One Recording → One Long-Form Video + Multiple High-Retention Shorts",
-    showcaseVideos: [
-      { id: "varun-long", title: "Varun & Maya — Full-Length", badge: "01 · Full-Length (16:9)", videoUrl: "videos/varun-mayya-intro.mp4", poster: "images/work-talking-head.png", aspectRatio: "16:9" },
-      { id: "varun-short", title: "Varun & Maya — Short-Form", badge: "02 · Viral Short (9:16)", videoUrl: "videos/varun-mayya-reel.mp4", poster: "images/talking-head-thumb.png", aspectRatio: "9:16" }
-    ],
-    shortDescription: "Varun & Maya · One recording repurposed into long-form video and high-retention shorts.",
-    dualVideos: {
-      fullLength: {
-        title: "Full-Length Video",
-        label: "FULL-LENGTH",
-        format: "16:9 · Long-form",
-        aspectRatio: "16:9",
-        videoUrl: "./videos/varun-mayya-intro.mp4",
-        badge: "16:9 Long-Form",
-        poster: "/images/work-talking-head.png"
-      },
-      shortForm: {
-        title: "Short-Form Version",
-        label: "SHORT-FORM",
-        format: "9:16 · Short-form / Social",
-        aspectRatio: "9:16",
-        videoUrl: "./videos/varun-mayya-reel.mp4",
-        badge: "9:16 Viral Reel",
-        poster: "/images/talking-head-thumb.png"
-      },
-      subheading: "LONG-FORM → SHORT-FORM",
-      explanation: "One piece of content, edited for two different formats.",
-      caseStudyTitle: "FROM ONE VIDEO → MULTIPLE FORMATS",
-      caseStudyDescription: "I edited the full-length video and then adapted the same content into a short-form version, adjusting pacing, framing, captions and visual emphasis for short-form viewing."
-    },
-    description: "I turn your raw talking-head footage into a polished long-form video, then repurpose the best moments into multiple engaging Shorts. This clip was created as an editing sample for Varun Mayya.",
-    role: "Lead Video Editor & Pacing Specialist",
-    software: "Adobe Premiere Pro",
-    year: "2024",
-    clientContext: "Varun Mayya",
-    featured: true
-  },
-
   // ─── 02. Short Form Content (5 Shorts Slot) ────────────────────────────────
   {
     id: "shorts",
